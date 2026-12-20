@@ -39,3 +39,18 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# allow the documented example env file
+!.env.example
+
+# playwright
+/test-results/
+/playwright-report/
+/blob-report/
+
+/preview/app.html
+/preview/app.js
+/preview/out.css
+
+# local agent instructions
+AGENTS.md

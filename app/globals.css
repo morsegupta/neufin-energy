@@ -1,26 +1,143 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Neufin design tokens. Adapted from the supplied reference: white cards on a
+ * light cool-grey canvas, one strong blue accent, status colours used only for
+ * meaning. Secondary text is darkened from #778092 to #6B7385 so small text
+ * meets WCAG AA contrast on white.
+ */
+@theme {
+  --color-primary: #3478f6;
+  --color-primary-pressed: #2463d8;
+  --color-primary-soft: #eaf2ff;
+
+  --color-canvas: #f7f8fa;
+  --color-surface: #f7f8fa;
+  --color-surface-blue: #f1f6ff;
+  --color-card: #ffffff;
+
+  --color-ink: #172033;
+  --color-ink-2: #6b7385;
+  --color-ink-3: #a0a8b5;
+  --color-line: #eef0f3;
+  --color-line-strong: #e2e6ec;
+
+  --color-success: #20a66a;
+  --color-success-soft: #e8f7f0;
+  --color-success-ink: #137a4c;
+  --color-warning: #e5a13a;
+  --color-warning-soft: #fdf4e6;
+  --color-warning-ink: #8a5a0b;
+  --color-danger: #e05b62;
+  --color-danger-soft: #fdeced;
+  --color-danger-ink: #b23a41;
+  --color-demo: #eef1f6;
+  --color-demo-ink: #4a5568;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-card: 20px;
+  --radius-control: 14px;
+  --shadow-card: 0 1px 2px rgb(23 32 51 / 0.04), 0 6px 20px rgb(23 32 51 / 0.04);
+  --shadow-float: 0 8px 30px rgb(23 32 51 / 0.12), 0 2px 6px rgb(23 32 51 / 0.06);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 80px;
+  }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    overflow-x: clip;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility safe-bottom {
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shimmer {
+  0% {
+    background-position: -200px 0;
+  }
+  100% {
+    background-position: 200px 0;
+  }
+}
+.animate-fade-up {
+  animation: fade-up 200ms ease-out both;
+}
+.skeleton {
+  background: linear-gradient(90deg, #eef0f3 0px, #f6f7f9 80px, #eef0f3 160px);
+  background-size: 400px 100%;
+  animation: shimmer 1.2s linear infinite;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Print: only the report sheet is printed. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0;
+    padding: 24px;
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(23 32 51 / 0.35);
 }

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neufin Energy Intelligence demo</title>
+<meta name="claude:search" content="Interactive demo of a mobile-first energy intelligence app for commercial and industrial businesses, shown inside an iPhone mockup. You add a business, site and electricity connection, give consent, verify a simulated energy credential and get an Energy Readiness Pack and receipt, then try bill reconciliation, multi-site analytics and a draft Scope 2 emissions estimate.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--w:390px;--h:844px;--bezel:13px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(1200px 700px at 50% 0%,#eaf2ff 0%,#f1f3f7 55%,#e6e9ef 100%);color:#172033;overflow:hidden}
+.stage{height:100%;display:flex;align-items:center;justify-content:center}
+.wrap{display:flex;flex-direction:column;align-items:center;transform-origin:center center}
+.phone{position:relative;width:calc(var(--w) + 2*var(--bezel));height:calc(var(--h) + 2*var(--bezel));padding:var(--bezel);border-radius:68px;background:#0d0f14;box-shadow:0 0 0 2px #3a3f4a,0 0 0 5px #1a1d24,0 40px 80px -20px rgba(23,32,51,.45),0 18px 36px -18px rgba(23,32,51,.35)}
+.btn{position:absolute;width:5px;border-radius:3px;background:#2a2e37}
+.b1{left:-7px;top:150px;height:34px}.b2{left:-7px;top:210px;height:64px}.b3{left:-7px;top:286px;height:64px}.b4{right:-7px;top:236px;height:100px}
+.screen{position:relative;width:100%;height:100%;border-radius:55px;overflow:hidden;background:#f7f8fa}
+.status{position:absolute;inset:0 0 auto 0;height:54px;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 40px;font-weight:600;font-size:16px;z-index:2;background:#f7f8fa}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000;z-index:3}
+.icons{display:flex;gap:6px;align-items:center}
+iframe{position:absolute;top:54px;left:0;width:100%;height:calc(100% - 54px);border:0;background:#f7f8fa}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#172033;opacity:.85;z-index:3;pointer-events:none}
+.cap{margin-top:26px;text-align:center;font-size:13px;color:#6b7385;line-height:1.5}
+.cap b{color:#172033;font-weight:600}
+.reset{margin-top:12px;display:flex;align-items:center;gap:8px;justify-content:center;min-height:44px}
+.reset button{font:500 13px Inter,system-ui,sans-serif;border:0;border-radius:999px;height:40px;padding:0 16px;cursor:pointer;background:#fff;color:#172033;box-shadow:0 1px 2px rgb(23 32 51/.04),0 6px 20px rgb(23 32 51/.06)}
+.reset button:focus-visible{outline:2px solid #3478f6;outline-offset:2px}
+.reset .danger{background:#fdeced;color:#b23a41;box-shadow:none}
+.reset .plain{background:transparent;box-shadow:none;color:#6b7385}
+.reset span{font-size:13px;color:#172033}
+.done{height:16px;margin:6px 0 0;font-size:12px;color:#137a4c;text-align:center}
+@media (max-width:520px){
+  body{background:#f7f8fa}
+  .wrap{transform:none!important}
+  .phone{width:100vw;height:100dvh;padding:0;border-radius:0;box-shadow:none;background:transparent}
+  .btn,.status,.island,.home,.cap,.reset,.done{display:none}
+  .screen{border-radius:0}
+  iframe{top:0;height:100%}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="wrap" id="wrap">
+    <div class="phone" role="group" aria-label="iPhone preview of the Neufin Energy app">
+      <span class="btn b1"></span><span class="btn b2"></span><span class="btn b3"></span><span class="btn b4"></span>
+      <div class="screen">
+        <div class="status" aria-hidden="true">
+          <span id="clock">9:41</span>
+          <span class="icons">
+            <svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="#172033"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="#172033"/><rect x="10" y="3" width="3" height="9" rx="1" fill="#172033"/><rect x="15" y="0" width="3" height="12" rx="1" fill="#172033"/></svg>
+            <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8 11.5 10.6 8.6a3.7 3.7 0 0 0-5.2 0L8 11.5Zm-4.4-4.8a6.3 6.3 0 0 1 8.8 0l1.7-1.8a8.8 8.8 0 0 0-12.2 0l1.7 1.8ZM.2 3.2a11.3 11.3 0 0 1 15.6 0L16 3 14.3 1.2a13.8 13.8 0 0 0-12.6 0L0 3l.2.2Z" fill="#172033"/></svg>
+            <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#172033" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="#172033"/><rect x="25" y="4.5" width="1.6" height="4" rx=".8" fill="#172033" opacity=".45"/></svg>
+          </span>
+        </div>
+        <span class="island" aria-hidden="true"></span>
+        <iframe src="app.html" title="Neufin Energy Intelligence app (demo)"></iframe>
+        <span class="home" aria-hidden="true"></span>
+      </div>
+    </div>
+    <p class="cap"><b>Neufin Energy Intelligence</b> · interactive demo<br>Simulated IES exchange · illustrative data</p>
+    <div class="reset" id="reset"></div>
+    <p class="done" id="done" aria-live="polite"></p>
+  </div>
+</div>
+<script>
+{
+  const wrap = document.getElementById("wrap");
+  const clock = document.getElementById("clock");
+  function fit() {
+    if (innerWidth <= 520) { wrap.style.transform = "none"; return; }
+    const h = 844 + 26 + 130, w = 390 + 26 + 40;
+    const s = Math.min(1, (innerHeight - 24) / h, (innerWidth - 24) / w);
+    wrap.style.transform = `scale(${s})`;
+  }
+  function tick() {
+    const d = new Date();
+    clock.textContent = `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+  const box = document.getElementById("reset"), done = document.getElementById("done"), frame = document.querySelector("iframe");
+  function idle() {
+    box.innerHTML = '<button type="button" id="r1">↺ Reset demo</button>';
+    document.getElementById("r1").onclick = ask;
+  }
+  function ask() {
+    box.innerHTML = '<span>Clear all demo data?</span><button type="button" class="plain" id="r2">Cancel</button><button type="button" class="danger" id="r3">Reset</button>';
+    document.getElementById("r2").onclick = idle;
+    document.getElementById("r3").onclick = reset;
+    document.getElementById("r3").focus();
+  }
+  function reset() {
+    try { frame.contentWindow.__neufinResetDemo && frame.contentWindow.__neufinResetDemo(); } catch (e) {}
+    try { localStorage.removeItem("neufin-ies-demo"); } catch (e) {}
+    frame.src = "app.html?r=" + Date.now();
+    idle();
+    done.textContent = "Demo reset — starting fresh.";
+    setTimeout(() => (done.textContent = ""), 2500);
+  }
+  idle();
+  addEventListener("resize", fit);
+  fit(); tick(); setInterval(tick, 30000);
+}
+</script>
+</body>
+</html>
