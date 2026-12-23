@@ -1,5 +1,5 @@
 import type { BillRecord, Connection, DataSource, EnergyRecord, Site } from "@/lib/types";
-import { formatDateShort } from "@/lib/utils/format";
+import { formatDateShort, formatInrChange } from "@/lib/utils/format";
 import { isCalendarMonth, previousMonth, reportingMonth } from "./periods";
 
 /**
@@ -98,6 +98,8 @@ export function periodMonths(p: PeriodSelection): string[] {
   return p.kind === "month" ? [p.month] : p.months;
 }
 
+export type CostChange = { inr: number; pct: number; prevInr: number; kwhDelta: number; prevRate: number };
+
 export type SiteRow = {
   site: Site;
   kwh: number | null;
@@ -112,6 +114,8 @@ export type SiteRow = {
   monthsExpected: number;
   missingMonths: string[];
   mom: { pct: number; prevKwh: number; basisDiffers: boolean } | null;
+  /** Cost vs the previous month. Null unless both months have complete bills for the same connections. */
+  costChange: CostChange | null;
   ratePerKwh: number | null;
   sharePct: number | null;
   connectionsTotal: number;
@@ -136,10 +140,15 @@ export function buildPortfolio(sites: Site[], connections: Connection[], period:
     const basis: SiteMonth["basis"] = covered.length === 0 ? null : bases.size > 1 || bases.has("mixed") ? "mixed" : (covered[0].v.basis as SiteMonth["basis"]);
     const offCyclePart = covered.find((x) => x.v.offCycle);
     let mom: SiteRow["mom"] = null;
+    let costChange: CostChange | null = null;
     if (period.kind === "month" && kwh != null) {
       const prev = siteMonth(site.id, connections, previousMonth(period.month), data);
       if (prev.kwh != null && prev.kwh > 0) {
         mom = { pct: ((kwh - prev.kwh) / prev.kwh) * 100, prevKwh: prev.kwh, basisDiffers: prev.basis !== per[0].v.basis };
+        const cur = per[0].v;
+        if (cur.costInr != null && cur.costComplete && prev.costInr && prev.costComplete && cur.connectionsWithData === prev.connectionsWithData) {
+          costChange = { inr: cur.costInr - prev.costInr, pct: ((cur.costInr - prev.costInr) / prev.costInr) * 100, prevInr: prev.costInr, kwhDelta: kwh - prev.kwh, prevRate: prev.costInr / prev.kwh };
+        }
       }
     }
     return {
@@ -156,6 +165,7 @@ export function buildPortfolio(sites: Site[], connections: Connection[], period:
       monthsExpected: months.length,
       missingMonths: per.filter((x) => x.v.kwh == null).map((x) => x.m),
       mom,
+      costChange,
       ratePerKwh: costInr != null && kwh && costComplete ? costInr / kwh : null,
       sharePct: null,
       connectionsTotal: connections.filter((c) => c.siteId === site.id).length,
@@ -183,6 +193,33 @@ export function buildPortfolio(sites: Site[], connections: Connection[], period:
   };
 }
 
+/** Biggest cost increase first; sites without a comparable cost follow, by cost, then those with no cost. */
+export function rankByCostChange(rows: SiteRow[]): SiteRow[] {
+  return [...rows].sort((a, b) => {
+    if (a.costChange && b.costChange) return b.costChange.inr - a.costChange.inr;
+    if (a.costChange || b.costChange) return a.costChange ? -1 : 1;
+    return (b.costInr ?? -1) - (a.costInr ?? -1);
+  });
+}
+
+/** Portfolio cost change. Null unless every site with data can be compared, so a partial total is never shown. */
+export function totalCostChange(rows: SiteRow[]): { inr: number; pct: number; prevInr: number } | null {
+  const active = rows.filter((r) => r.kwh != null);
+  if (!active.length || active.length < rows.length || active.some((r) => !r.costChange)) return null;
+  const inr = active.reduce((s, r) => s + r.costChange!.inr, 0);
+  const prevInr = active.reduce((s, r) => s + r.costChange!.prevInr, 0);
+  return { inr, prevInr, pct: (inr / prevInr) * 100 };
+}
+
+/** Plain-language reason for a cost change: more units, a higher rate, or both. */
+export function costChangeReason(r: SiteRow): string {
+  if (!r.costChange || r.ratePerKwh == null) return "";
+  const { kwhDelta, prevRate } = r.costChange;
+  const units = `${Math.abs(Math.round(kwhDelta)).toLocaleString("en-IN")} kWh ${kwhDelta >= 0 ? "more" : "less"} billed than last month`;
+  const flat = Math.abs(r.ratePerKwh - prevRate) < 0.05;
+  return `${units}. Average rate ${flat ? `steady at ₹${r.ratePerKwh.toFixed(2)}` : `₹${prevRate.toFixed(2)} → ₹${r.ratePerKwh.toFixed(2)}`}/kWh.`;
+}
+
 export type AttentionItem = { id: string; siteId?: string; tone: "danger" | "warning" | "info"; title: string; detail: string; href?: string };
 
 export const MOM_ALERT_PCT = 10;
@@ -198,7 +235,9 @@ export function attentionItems(p: Portfolio, periodLabel: string): AttentionItem
     if (r.missingMonths.length) {
       items.push({ id: `missing-${r.site.id}`, siteId: r.site.id, tone: "warning", title: `${name}: ${r.missingMonths.length} month${r.missingMonths.length > 1 ? "s" : ""} missing`, detail: "Totals for this site cover only the months with data." });
     }
-    if (r.mom && r.mom.pct > MOM_ALERT_PCT) {
+    if (r.costChange && r.costChange.pct > MOM_ALERT_PCT) {
+      items.push({ id: `mom-${r.site.id}`, siteId: r.site.id, tone: "warning", title: `${name}: cost up ${formatInrChange(r.costChange.inr).slice(1)} on last month`, detail: `Up ${r.costChange.pct.toFixed(1)}%. ${costChangeReason(r)} Check production volume or equipment changes.`, href: `/insights/multi-site/${r.site.id}` });
+    } else if (r.mom && r.mom.pct > MOM_ALERT_PCT) {
       items.push({ id: `mom-${r.site.id}`, siteId: r.site.id, tone: "warning", title: `${name}: up ${r.mom.pct.toFixed(1)}% on last month`, detail: "Consumption rose faster than the 10% alert threshold. Check production volume or equipment changes." });
     }
     if (r.costInr == null) {

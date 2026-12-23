@@ -9,14 +9,17 @@ import { PageHeader } from "@/components/layout/app-shell";
 import { LinkButton } from "@/components/ui/button";
 import { Card, CardTitle, RowLink, SectionTitle } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/feedback";
+import { Headline } from "@/components/ui/headline";
 import { ChangeText, MetricCard } from "@/components/ui/metric";
 import { Chip, ProvenanceBadge, provenanceOf } from "@/components/ui/status";
-import { attentionItems, buildPortfolio, siteMonth } from "@/lib/calculations/analytics";
+import { attentionItems, buildPortfolio, costChangeReason, siteMonth } from "@/lib/calculations/analytics";
+import { billAttention, billChecks, billHeadline } from "@/lib/calculations/insights";
+import { previousMonth } from "@/lib/calculations/periods";
 import { DEMO_MONTHS, LATEST_MONTH, utilityLabel } from "@/lib/data/fixtures";
 import { useBusinessScope } from "@/lib/data/selectors";
 import { useAppStore } from "@/lib/data/store";
 import { periodFrom } from "@/lib/periods-ui";
-import { formatInr, formatNumber, monthLabel, monthShort } from "@/lib/utils/format";
+import { formatInr, formatInrChange, formatNumber, monthLabel, monthShort } from "@/lib/utils/format";
 
 function SiteDetail() {
   const params = useParams<{ siteId: string }>();
@@ -43,18 +46,32 @@ function SiteDetail() {
   const series = DEMO_MONTHS.map((m) => ({ m, v: siteMonth(site.id, connections, m, data) }));
   const p = buildPortfolio([site], connections, { kind: "month", month: focusMonth }, data);
   const row = p.rows[0];
-  const attention = attentionItems(p, monthLabel(focusMonth));
+  const attention = [...billAttention(billHeadline(billChecks(conns, bills, energyRecords, focusMonth)), sites), ...attentionItems(p, monthLabel(focusMonth)).map((a) => (a.id.startsWith("mom-") ? { ...a, href: undefined } : a))];
 
   return (
     <>
       <PageHeader title={site.name} subtitle={`${site.city}, ${site.state}${site.siteType ? ` · ${site.siteType}` : ""}`} back={`/insights/multi-site?period=${period.value}`} />
       {site.origin === "sample" && <Chip tone="demo" className="mb-3">Sample site · illustrative data</Chip>}
 
+      {row.costChange && (
+        <Headline
+          label={`Cost change · ${monthLabel(focusMonth)}`}
+          value={formatInrChange(row.costChange.inr)}
+          tone={row.costChange.inr > 0 ? "loss" : "good"}
+          aside={
+            <>
+              <ChangeText pct={row.costChange.pct} /> <span className="text-ink-2">vs {monthShort(previousMonth(focusMonth))}</span>
+            </>
+          }
+        >
+          {costChangeReason(row)}
+        </Headline>
+      )}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MetricCard icon={Gauge} label={`Consumption · ${monthShort(focusMonth)}`} value={row.kwh != null ? formatNumber(row.kwh) : "—"} unit={row.kwh != null ? "kWh" : undefined} muted={row.kwh == null} sub={row.kwh != null ? (row.basis === "billed" ? "Billed units" : row.basis === "metered" ? "Meter record" : "Billed + meter") : "No data"} />
         <MetricCard icon={IndianRupee} label={`Cost · ${monthShort(focusMonth)}`} value={row.costInr != null ? formatInr(row.costInr, costInLakh) : "—"} muted={row.costInr == null} sub={row.costInr != null ? "From bill" : "No bill for this month"} />
-        <MetricCard icon={TrendingUp} label="Month-on-month" value={row.mom ? <ChangeText pct={row.mom.pct} className="text-[24px]" /> : "—"} muted={!row.mom} sub={row.mom ? (row.mom.basisDiffers ? "Compares different sources" : `vs ${formatNumber(row.mom.prevKwh)} kWh`) : "Needs the previous month"} />
-        <MetricCard icon={Scale} label="Effective rate" value={row.ratePerKwh ? `₹${row.ratePerKwh.toFixed(2)}` : "—"} unit={row.ratePerKwh ? "/kWh" : undefined} muted={!row.ratePerKwh} sub="Bill amount ÷ billed units" />
+        <MetricCard icon={Scale} label="Average rate" value={row.ratePerKwh ? `₹${row.ratePerKwh.toFixed(2)}` : "—"} unit={row.ratePerKwh ? "/kWh" : undefined} muted={!row.ratePerKwh} sub="Bill amount ÷ billed units" />
+        <MetricCard icon={Gauge} label={`Consumption · ${monthShort(focusMonth)}`} value={row.kwh != null ? formatNumber(row.kwh) : "—"} unit={row.kwh != null ? "kWh" : undefined} muted={row.kwh == null} sub={row.kwh != null ? (row.basis === "billed" ? "Billed units" : row.basis === "metered" ? "Meter record" : "Billed + meter") : "No data"} />
+        <MetricCard icon={TrendingUp} label="Consumption change" value={row.mom ? <ChangeText pct={row.mom.pct} className="text-[24px]" /> : "—"} muted={!row.mom} sub={row.mom ? (row.mom.basisDiffers ? "Compares different sources" : `vs ${formatNumber(row.mom.prevKwh)} kWh`) : "Needs the previous month"} />
       </div>
 
       <TrendChart
@@ -85,8 +102,8 @@ function SiteDetail() {
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <p className="tabular text-[15px] font-semibold text-ink">{v.kwh != null ? `${formatNumber(v.kwh)} kWh` : "No data"}</p>
-                <p className="tabular text-[12.5px] text-ink-2">{v.costInr != null ? formatInr(v.costInr, costInLakh) : v.kwh != null ? "cost unavailable" : ""}</p>
+                <p className="tabular text-[15px] font-semibold text-ink">{v.costInr != null ? formatInr(v.costInr, costInLakh) : v.kwh != null ? `${formatNumber(v.kwh)} kWh` : "No data"}</p>
+                <p className="tabular text-[12.5px] text-ink-2">{v.costInr != null && v.kwh != null ? `${formatNumber(v.kwh)} kWh` : v.kwh != null ? "cost unavailable" : ""}</p>
               </div>
             </li>
           ))}

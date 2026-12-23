@@ -11,8 +11,11 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/chips";
 import { SelectField, TextField } from "@/components/ui/field";
 import { EmptyState, Notice } from "@/components/ui/feedback";
+import { Headline } from "@/components/ui/headline";
+import { ChangeText } from "@/components/ui/metric";
 import { Chip, ProvenanceBadge, provenanceOf } from "@/components/ui/status";
 import { buildPortfolio, periodMonths } from "@/lib/calculations/analytics";
+import { emissionsChange } from "@/lib/calculations/insights";
 import { calculateScope2 } from "@/lib/calculations/scope2";
 import { ILLUSTRATIVE_FACTOR } from "@/lib/data/fixtures";
 import { useBusinessScope } from "@/lib/data/selectors";
@@ -77,6 +80,8 @@ export default function Scope2Page() {
     portfolio.rows.map((r) => ({ siteId: r.site.id, siteName: r.site.name, kwh: r.kwh, monthsCovered: r.monthsCovered, monthsExpected: r.monthsExpected })),
     factor,
   );
+  const change = factor && selectedSites.length && period.selection.kind === "month" ? emissionsChange(selectedSites, connections, period.selection.month, { bills, energyRecords }, factor) : null;
+  const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatTonnes(Math.abs(n))}`;
   const sources = [...new Set(portfolio.rows.flatMap((r) => r.sources))];
   const anyIllustrative = factor?.isIllustrative || sources.includes("illustrative_demo");
   const label = `Draft estimate${anyIllustrative ? " — illustrative data" : ""}`;
@@ -104,7 +109,26 @@ export default function Scope2Page() {
 
   return (
     <>
-      <PageHeader title="Scope 2 reporting" subtitle="A draft location-based emissions estimate from electricity use." back="/insights" />
+      <PageHeader title="Scope 2 reporting" subtitle="Have emissions gone up since the last report?" back="/insights" />
+
+      {change?.comparable && (
+        <Headline
+          label={`${period.label} vs last report (${monthLabel(change.prevMonth, "short")})`}
+          value={signed(change.delta)}
+          tone={change.delta > 0 ? "loss" : "good"}
+          aside={<ChangeText pct={change.pct} />}
+        >
+          <p className="tabular">
+            {formatTonnes(change.previous)} → {formatTonnes(change.current)}.{change.topSite && ` ${change.topSite.name} changed most: ${signed(change.topSite.delta)}.`}
+          </p>
+          <p className="mt-1">Draft estimate. The last report is the previous month, with the same sites and factor.</p>
+        </Headline>
+      )}
+      {change && !change.comparable && (
+        <Notice tone="info" className="mb-4" title="No change from the last report shown">
+          {change.reason}, so {period.label} isn&apos;t compared with {monthLabel(change.prevMonth)}.
+        </Notice>
+      )}
 
       <div className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="space-y-4">
@@ -301,6 +325,7 @@ export default function Scope2Page() {
             <ReportRow label="Factor source" value={`${factor.sourceName} (${factor.reportingYear})${factor.sourceUrl ? ` — ${factor.sourceUrl}` : ""}`} />
             <ReportRow label="Total electricity" value={`${formatNumber(result.totalKwh)} kWh`} />
             <ReportRow label="Total emissions" value={`${tonnes(result.totalTonnes)} tCO₂e`} />
+            {change?.comparable && <ReportRow label={`Change from last report (${monthLabel(change.prevMonth, "short")})`} value={`${signed(change.delta)} (${change.pct > 0 ? "+" : ""}${change.pct.toFixed(1)}%)`} />}
           </div>
           <table className="w-full text-left text-[13px]">
             <thead>

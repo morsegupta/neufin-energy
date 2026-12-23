@@ -31,6 +31,8 @@
   --color-danger: #e05b62;
   --color-danger-soft: #fdeced;
   --color-danger-ink: #b23a41;
+  /* Money the customer may be losing: used only for amounts above expected. */
+  --color-loss: #cf222e;
   --color-demo: #eef1f6;
   --color-demo-ink: #4a5568;
 

@@ -24,8 +24,30 @@ export type ReconciliationResult = {
   variancePct?: number;
   severity?: "within" | "review" | "large";
   effectiveRateInr?: number;
+  /** What the bill would come to on the recorded units (estimate). */
+  expectedInr?: number;
+  /** Billed amount − expected amount. Positive = billed above expected. */
+  extraInr?: number;
+  expected?: ExpectedBill;
   exceptions: ReconException[];
 };
+
+export type ExpectedBill = { expectedInr: number; extraInr: number; variableInr: number; unchangedInr: number; basis: "charge_lines" | "average_rate" };
+
+/**
+ * Expected bill = charges that move with units × (recorded ÷ billed) + charges that don't.
+ * Energy charges and electricity duty move with units; fixed/demand charges and
+ * meter rent stay as billed. Without charge lines the whole amount is scaled
+ * (average rate), which is a rougher estimate. No tariff order is applied.
+ */
+export function expectedBill(bill: BillRecord, recordedKwh: number): ExpectedBill | null {
+  if (bill.amountInr == null || !bill.billedUnitsKwh || bill.billedUnitsKwh <= 0) return null;
+  const variableLines = (bill.charges ?? []).filter((c) => /energy|duty/i.test(c.label)).reduce((s, c) => s + c.amountInr, 0);
+  const useLines = variableLines > 0 && variableLines <= bill.amountInr;
+  const variableInr = useLines ? variableLines : bill.amountInr;
+  const extraInr = Math.round(variableInr * (1 - recordedKwh / bill.billedUnitsKwh));
+  return { expectedInr: bill.amountInr - extraInr, extraInr, variableInr, unchangedInr: bill.amountInr - variableInr, basis: useLines ? "charge_lines" : "average_rate" };
+}
 
 export function findBestRecord(bill: BillRecord, records: EnergyRecord[]): { record?: EnergyRecord; match: PeriodMatch } {
   const forConn = records.filter((r) => r.connectionId === bill.connectionId);
@@ -143,7 +165,8 @@ export function reconcile(
     });
   }
 
-  return { status: "ready", periodMatch: match, record, billedKwh: billed, recordedKwh: recorded, differenceKwh, variancePct: v, severity, effectiveRateInr, exceptions };
+  const exp = expectedBill(bill, recorded) ?? undefined;
+  return { status: "ready", expected: exp, expectedInr: exp?.expectedInr, extraInr: exp?.extraInr, periodMatch: match, record, billedKwh: billed, recordedKwh: recorded, differenceKwh, variancePct: v, severity, effectiveRateInr, exceptions };
 }
 
 export function findDuplicateBill(bills: BillRecord[], candidate: Pick<BillRecord, "connectionId" | "periodStart" | "periodEnd">): BillRecord | undefined {

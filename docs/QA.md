@@ -47,7 +47,8 @@ Run on 20 Dec 2026 against a production build (`next build` + `next start`), Chr
 
 ### Multi-site and Scope 2 (`tests/e2e/multi-site-and-scope2.spec.ts`)
 - [x] One-site portfolio shows no comparison; sample portfolio loads Plants B and C
-- [x] November totals 1,57,000 kWh and ₹12.7 lakh; explicit sum of site rows; ranking C > A > B; MoM +12%, +8%, −3%
+- [x] November totals 1,57,000 kWh and ₹12.7 lakh; explicit sum of site rows; ranking by cost change C > A > B; +₹57,800, +₹30,000, −₹9,700
+- [x] Insights cards show +₹15,832, +₹57,800 and +6.9 tCO₂e, and each matches the headline of the screen it opens
 - [x] Off-cycle billing and rising-consumption alerts; site detail with monthly records and billing-cycle chip
 - [x] Period selector updates the URL and values; missing site data and missing months are shown
 - [x] Scope 2 November: 109.9 tCO₂e = 46.9 + 36.4 + 26.6; formula and illustrative factor visible; report disabled until the boundary is confirmed; report labelled “Draft estimate — illustrative data”

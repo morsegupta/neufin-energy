@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { attentionItems, buildPortfolio, connectionMonth } from "@/lib/calculations/analytics";
-import { findDuplicateBill, parseBillCsv, reconcile, variancePct } from "@/lib/calculations/reconciliation";
+import { attentionItems, buildPortfolio, connectionMonth, rankByCostChange, totalCostChange } from "@/lib/calculations/analytics";
+import { billChecks, billHeadline, emissionsChange } from "@/lib/calculations/insights";
+import { expectedBill, findDuplicateBill, parseBillCsv, reconcile, variancePct } from "@/lib/calculations/reconciliation";
 import { calculateScope2, emissionsTonnes } from "@/lib/calculations/scope2";
 import { createOrGetTransaction, idempotencyKey, type TransactionInput } from "@/lib/calculations/transactions";
-import { ILLUSTRATIVE_FACTOR, SAMPLE_BILL_CSV, SAMPLE_BILL_OPTIONS } from "@/lib/data/fixtures";
+import { ILLUSTRATIVE_FACTOR, illustrativeCharges, SAMPLE_BILL_CSV, SAMPLE_BILL_OPTIONS } from "@/lib/data/fixtures";
 import type { BillRecord, Connection, EnergyRecord, Site } from "@/lib/types";
 
 const T = "2026-12-01T00:00:00.000Z";
@@ -209,6 +210,57 @@ describe("multi-site analytics", () => {
     const p = buildPortfolio(sites, conns, { kind: "range", months: ["2026-10", "2026-11"], label: "Oct–Nov" }, data);
     expect(p.totals.kwh).toBe(52000 + 48150 + 38000 + 39175 + 67000 + 59820);
     expect(p.rows.every((r) => r.mom == null)).toBe(true);
+  });
+});
+
+describe("cost-first insights", () => {
+  const sites: Site[] = ["A", "B", "C"].map((n) => ({ id: n, businessId: "biz", name: `Plant ${n}`, address: "x", city: "y", state: "Uttar Pradesh", origin: "sample", createdAt: T }));
+  const conns: Connection[] = sites.map((s) => ({ id: `c${s.id}`, siteId: s.id, utility: "PVVNL", maskedReference: "•••• 0000", referenceHash: s.id, connectionType: "HT", status: "active", origin: "sample", createdAt: T }));
+  const nov = "2026-11";
+  const pair = (id: string, a: [number, number], b: [number, number]) => [bill(id, "2026-10-01", "2026-10-31", ...a), bill(id, "2026-11-01", "2026-11-30", ...b)];
+  const bills = [...pair("cA", [48150, 390000], [52000, 420000]), ...pair("cB", [39175, 319700], [38000, 310000]), ...pair("cC", [59820, 482200], [67000, 540000])];
+  const energyRecords = [rec("cA", "2026-11-01", "2026-11-30", 49800)];
+
+  it("expected bill rescales only the charges that move with units", () => {
+    const e = expectedBill({ ...bill("cA", "2026-11-01", "2026-11-30", 52000, 420000), charges: illustrativeCharges(52000, 420000) }, 49800)!;
+    expect(e.variableInr).toBe(374200);
+    expect(e.extraInr).toBe(15832); // 374,200 × 2,200 ÷ 52,000
+    expect(e.expectedInr).toBe(404168);
+    expect(e.basis).toBe("charge_lines");
+  });
+
+  it("falls back to the average rate without charge lines, and needs an amount", () => {
+    const e = expectedBill(bill("cA", "2026-11-01", "2026-11-30", 52000, 420000), 49800)!;
+    expect(e.extraInr).toBe(17769);
+    expect(e.basis).toBe("average_rate");
+    expect(expectedBill(bill("cA", "2026-11-01", "2026-11-30", 52000), 49800)).toBeNull();
+  });
+
+  it("only counts bills that have a meter record", () => {
+    const h = billHeadline(billChecks(conns, bills, energyRecords, nov));
+    expect(h.bills).toBe(3);
+    expect(h.checked).toHaveLength(1);
+    expect(h.over[0].connection.id).toBe("cA");
+  });
+
+  it("ranks by cost increase, not by size", () => {
+    const data = { bills: [...pair("cA", [48150, 390000], [60000, 490000]), ...bills.slice(2)], energyRecords: [] };
+    const rows = buildPortfolio(sites, conns, { kind: "month", month: nov }, data).rows;
+    expect(rows[0].site.name).toBe("Plant C"); // biggest consumer
+    expect(rankByCostChange(rows).map((r) => r.site.name)).toEqual(["Plant A", "Plant C", "Plant B"]);
+  });
+
+  it("totals cost change only when every site can be compared", () => {
+    const p = (b: BillRecord[]) => buildPortfolio(sites, conns, { kind: "month", month: nov }, { bills: b, energyRecords: [] }).rows;
+    expect(totalCostChange(p(bills))!.inr).toBe(78100);
+    expect(totalCostChange(p(bills.slice(1)))).toBeNull();
+  });
+
+  it("emissions change compares like with like, or not at all", () => {
+    const e = emissionsChange(sites, conns, nov, { bills, energyRecords }, ILLUSTRATIVE_FACTOR);
+    expect(e.comparable && e.delta.toFixed(1)).toBe("6.9");
+    expect(e.comparable && e.topSite!.name).toBe("Plant C");
+    expect(emissionsChange(sites, conns, nov, { bills: bills.slice(1), energyRecords: [] }, ILLUSTRATIVE_FACTOR).comparable).toBe(false);
   });
 });
 

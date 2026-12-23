@@ -10,7 +10,7 @@ import { Notice } from "@/components/ui/feedback";
 import { Chip, SourceBadge } from "@/components/ui/status";
 import { LARGE_VARIANCE_PCT, TOLERANCE_PCT, type ReconciliationResult, type ReconException } from "@/lib/calculations/reconciliation";
 import type { BillRecord } from "@/lib/types";
-import { cn, formatInr, formatNumber, formatPct, formatPeriod } from "@/lib/utils/format";
+import { cn, formatInr, formatInrChange, formatNumber, formatPct, formatPeriod } from "@/lib/utils/format";
 
 export function BillSummaryCard({ bill, costInLakh, onChangeBill }: { bill: BillRecord; costInLakh: boolean; onChangeBill?: () => void }) {
   const rate = bill.amountInr && bill.billedUnitsKwh ? bill.amountInr / bill.billedUnitsKwh : null;
@@ -78,6 +78,48 @@ function VarianceGauge({ pct }: { pct: number }) {
         <span>+15%</span>
       </div>
     </div>
+  );
+}
+
+/** Shows how the expected amount is built, so the headline can be checked line by line. */
+export function ExpectedBillCard({ result, bill }: { result: ReconciliationResult; bill: BillRecord }) {
+  const e = result.expected;
+  if (!e || bill.amountInr == null) return null;
+  const lines = e.basis === "charge_lines";
+  const rows = [
+    { label: lines ? "Energy charges and duty" : "Whole bill at its average rate", billed: e.variableInr, expected: e.variableInr - e.extraInr },
+    ...(lines ? [{ label: "Fixed, demand and other", billed: e.unchangedInr, expected: e.unchangedInr }] : []),
+  ];
+  return (
+    <Card>
+      <CardTitle action={<Chip tone="neutral">Estimate</Chip>}>Billed vs expected amount</CardTitle>
+      <table className="w-full text-[13.5px]">
+        <thead>
+          <tr className="text-ink-2">
+            <th className="pb-2 text-left font-medium">Charge</th>
+            <th className="pb-2 pl-2 text-right font-medium">Billed</th>
+            <th className="pb-2 pl-2 text-right font-medium">Expected</th>
+          </tr>
+        </thead>
+        <tbody className="tabular text-ink">
+          {rows.map((r) => (
+            <tr key={r.label} className="border-t border-line">
+              <td className="py-2.5 pr-2">{r.label}</td>
+              <td className="py-2.5 pl-2 text-right">{formatInr(r.billed, false)}</td>
+              <td className="py-2.5 pl-2 text-right">{formatInr(r.expected, false)}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-line-strong font-semibold">
+            <td className="py-2.5">Total</td>
+            <td className="py-2.5 pl-2 text-right">{formatInr(bill.amountInr, false)}</td>
+            <td className="py-2.5 pl-2 text-right">{formatInr(e.expectedInr, false)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">
+        {lines ? "Energy charges and duty are recalculated on the recorded units. Fixed charges stay as billed." : "This bill has no charge lines, so the whole amount is scaled to the recorded units."} Difference: {formatInrChange(e.extraInr)}. The utility&apos;s tariff order isn&apos;t applied yet.
+      </p>
+    </Card>
   );
 }
 

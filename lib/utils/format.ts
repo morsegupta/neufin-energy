@@ -24,6 +24,12 @@ export function formatInr(value: number, inLakh = true): string {
   return `₹${Math.round(value).toLocaleString(IN)}`;
 }
 
+/** Signed rupee change in full rupees: +₹57,800 / −₹9,700. */
+export function formatInrChange(value: number): string {
+  const r = Math.round(value);
+  return `${r > 0 ? "+" : r < 0 ? "−" : ""}₹${Math.abs(r).toLocaleString(IN)}`;
+}
+
 export function formatPct(value: number, digits = 1, signed = false): string {
   const sign = signed && value > 0 ? "+" : "";
   return `${sign}${value.toFixed(digits)}%`;

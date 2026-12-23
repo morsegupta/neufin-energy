@@ -57,6 +57,12 @@ All data lives in the browser's `localStorage` (key `neufin-ies-demo`). Refreshi
 - Verification checks signature, issuer, validity and connection match. A failed credential is never marked verified, and the pack route is guarded until verification passes.
 - **Transactions are idempotent.** One transaction = one successful, customer-authorised exchange for one connection, one period and one purpose. The idempotency key is `connectionId|periodStart|periodEnd|purpose`; the receipt ID is derived from it. Retries, reloads and re-running the exchange reuse the same receipt.
 
+### Insights — cost first (`/insights`)
+
+Three live cards, each with a title, a short description and exactly one number, which is repeated as the headline of the screen it opens: extra amount billed (+₹15,832, Plant A), biggest site cost increase (+₹57,800, Plant C) and emissions change since the previous month (+6.9 tCO₂e). Load the sample portfolio to see all three.
+
+**Expected bill (estimate).** Energy charges and duty × (recorded ÷ billed units) + fixed, demand and other charges as billed. Plant A: ₹3,74,200 × 49,800 ÷ 52,000 + ₹45,800 = ₹4,04,168 against ₹4,20,000 billed. Without charge lines the whole bill is scaled at its average rate. No tariff order is applied.
+
 ### Feature 1 — Bill reconciliation (`/insights/bill-reconciliation`)
 
 Select site, connection and billing period; pick a sample bill or upload one (PDF/PNG/JPG/CSV, ≤10 MB). CSVs in the demo format are read automatically (download the sample from the upload tab); PDFs and images fall back to manual entry because extraction isn't available in the demo. The comparison shows billed vs recorded units, difference, variance, a tolerance gauge and the formula with the actual numbers:
@@ -67,7 +73,7 @@ Handled: unsupported file, file too large, failed upload (retry), unreadable bil
 
 ### Feature 2 — Multi-site analytics (`/insights/multi-site`, `/insights/multi-site/[siteId]`)
 
-Period selector (single months, Sep–Nov, Jun–Nov), KPIs, consumption-by-site bars, ranking with cost, ₹/kWh and month-on-month change, needs-attention list and a site detail view with a 6-month trend. With the sample portfolio loaded, November reproduces the brief exactly: Plant A 52,000 kWh / ₹4.2 lakh / +8%, Plant B 38,000 / ₹3.1 lakh / −3%, Plant C 67,000 / ₹5.4 lakh / +12%. Totals are shown as an explicit sum of the visible rows. With one site, no comparison is drawn.
+Period selector (single months, Sep–Nov, Jun–Nov), biggest cost change, ranking by cost change against the previous month, cost-by-site bars, totals, needs-attention list and a site detail view with a 6-month trend. With the sample portfolio loaded, November reproduces the brief exactly: Plant A 52,000 kWh / ₹4.2 lakh / cost +₹30,000, Plant B 38,000 / ₹3.1 lakh / −₹9,700, Plant C 67,000 / ₹5.4 lakh / +₹57,800. Totals are shown as an explicit sum of the visible rows. With one site, no comparison is drawn.
 
 ### Feature 3 — Scope 2 (`/insights/scope-2`)
 

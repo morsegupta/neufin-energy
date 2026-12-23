@@ -5,23 +5,25 @@ async function withPortfolio(page: Page) {
   await completeGoldenFlow(page);
   await page.goto("/insights/multi-site");
   await expect(page.getByText("Only one site so far")).toBeVisible();
-  await expect(page.getByText("Consumption by site", { exact: true })).toHaveCount(0); // no fake comparison
+  await expect(page.getByText("Cost by site", { exact: true })).toHaveCount(0); // no fake comparison
   await page.getByRole("button", { name: "Load sample portfolio" }).click();
-  await expect(page.getByText("Consumption by site", { exact: true })).toBeVisible();
+  await expect(page.getByText("Cost by site", { exact: true })).toBeVisible();
 }
 
 test("multi-site: totals reconcile, ranking, month-on-month, off-cycle warning and site detail", async ({ page }) => {
   await withPortfolio(page);
   await expect(page.getByText("1,57,000").first()).toBeVisible(); // Indian digit grouping
   await expect(page.getByText("₹12.7 lakh").first()).toBeVisible();
-  await expect(page.getByText("Total = 67,000 + 52,000 + 38,000 = 1,57,000 kWh")).toBeVisible();
+  await expect(page.getByText("Total = ₹5,40,000 + ₹4,20,000 + ₹3,10,000 = ₹12,70,000")).toBeVisible();
   const ranking = page.locator("ol").filter({ hasText: "Plant C" });
   await expect(ranking.locator("li").first()).toContainText("Plant C");
   await expect(ranking).toContainText("↑ 12.0%");
-  await expect(ranking).toContainText("↑ 8.0%");
+  await expect(ranking).toContainText("↑ 7.7%");
   await expect(ranking).toContainText("↓ 3.0%");
+  await expect(ranking.locator("li")).toContainText(["+₹57,800", "+₹30,000", "−₹9,700"]); // ranked by cost change
+  await expect(page.getByTestId("headline")).toContainText("+₹57,800");
   await expect(page.getByText("Periods and sources aren't identical")).toBeVisible();
-  await expect(page.getByText("Plant C: up 12.0% on last month")).toBeVisible();
+  await expect(page.getByText("Plant C: cost up ₹57,800 on last month")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   await ranking.getByRole("link", { name: /Plant B/ }).click();
@@ -29,7 +31,7 @@ test("multi-site: totals reconcile, ranking, month-on-month, off-cycle warning a
   await expect(page.getByText("Monthly records")).toBeVisible();
   await expect(page.getByText("26 Oct – 25 Nov").first()).toBeVisible();
   await page.getByRole("link", { name: "Back" }).click();
-  await expect(page.getByText("Consumption by site", { exact: true })).toBeVisible();
+  await expect(page.getByText("Cost by site", { exact: true })).toBeVisible();
 });
 
 test("multi-site: period selector updates values and shows missing periods", async ({ page }) => {
@@ -78,4 +80,25 @@ test("scope 2: missing factor, missing data and boundary changes", async ({ page
 
   await page.getByRole("checkbox", { name: /Plant B/ }).uncheck();
   await expect(page.getByText("1 of 2 sites have electricity data", { exact: false })).toBeVisible();
+});
+
+test("insights cards carry live findings and match the headline of the screen they open", async ({ page }) => {
+  await completeGoldenFlow(page);
+  await page.goto("/insights");
+  await expect(page.getByText("No Nov bill to check yet")).toBeVisible();
+  await page.getByRole("button", { name: "Load sample portfolio" }).click();
+  for (const [name, value] of [["Bill reconciliation", "+₹15,832"], ["Multi-site analytics", "+₹57,800"], ["Scope 2 reporting", "+6.9 tCO₂e"]]) {
+    const card = page.getByRole("link", { name: new RegExp(name) });
+    await expect(card).toContainText(value);
+    expect((await card.innerText()).replace(name, "").match(/\d[\d,.]*/g)).toHaveLength(1); // exactly one number per card
+    await card.click();
+    await expect(page.getByTestId("headline")).toContainText(value);
+    await expectNoHorizontalOverflow(page);
+    await page.getByRole("link", { name: "Back" }).click();
+    await expect(page.getByRole("heading", { name: "Insights" })).toBeVisible();
+  }
+  await page.goto("/home");
+  await expect(page.getByTestId("headline")).toContainText("+₹78,100");
+  await expect(page.getByText("Plant A: billed ₹15,832 above expected")).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });

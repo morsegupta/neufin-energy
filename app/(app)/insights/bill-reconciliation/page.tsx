@@ -6,11 +6,12 @@ import { Suspense, useEffect, useState } from "react";
 import { ResumeCard } from "@/components/home/resume-card";
 import { PageHeader } from "@/components/layout/app-shell";
 import { BillSource } from "@/components/reconciliation/bill-source";
-import { BillSummaryCard, BlockedState, ChargeBreakdown, ComparisonCard, ExceptionList } from "@/components/reconciliation/result";
+import { BillSummaryCard, BlockedState, ChargeBreakdown, ComparisonCard, ExceptionList, ExpectedBillCard } from "@/components/reconciliation/result";
 import { ReportRow, ReportSheet, toCsv } from "@/components/report/report-sheet";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/field";
+import { Headline } from "@/components/ui/headline";
 import { EmptyState, Notice, PageSkeleton } from "@/components/ui/feedback";
 import { PROVENANCE, provenanceOf } from "@/components/ui/status";
 import { toast } from "@/components/ui/toast";
@@ -19,7 +20,7 @@ import { reconcile } from "@/lib/calculations/reconciliation";
 import { DEMO_MONTHS, LATEST_MONTH, utilityLabel } from "@/lib/data/fixtures";
 import { useBusinessScope } from "@/lib/data/selectors";
 import { useAppStore } from "@/lib/data/store";
-import { formatDateTime, formatInr, formatNumber, formatPct, formatPeriod, monthLabel } from "@/lib/utils/format";
+import { formatDateTime, formatInr, formatInrChange, formatNumber, formatPct, formatPeriod, monthLabel } from "@/lib/utils/format";
 
 const MONTHS = [...DEMO_MONTHS, "2026-12"].reverse();
 
@@ -98,6 +99,7 @@ function BillReconciliation() {
           `Billed: ${bill.billedUnitsKwh != null ? `${formatNumber(bill.billedUnitsKwh)} kWh` : "not stated"} (${PROVENANCE[provenanceOf(bill.source)].label})`,
           result.record ? `Recorded: ${formatNumber(result.record.consumptionKwh)} kWh (${PROVENANCE[provenanceOf(result.record.source, result.record.verificationStatus, result.record.simulated)].label})` : "Recorded: no record",
           result.variancePct != null ? `Difference: ${formatNumber(result.differenceKwh!)} kWh; variance ${formatPct(result.variancePct, 1, true)} = (billed − recorded) ÷ billed × 100` : `Status: ${result.exceptions[0]?.title}`,
+          result.extraInr != null ? `Billed ${formatInr(bill.amountInr!, false)}; expected ${formatInr(result.expectedInr!, false)} (estimate); difference ${formatInrChange(result.extraInr)}` : "Expected amount: not available",
           `Exceptions: ${result.exceptions.map((e) => e.title).join("; ")}`,
           "Illustrative demo — not an audited result.",
         ].join("\n")
@@ -118,6 +120,9 @@ function BillReconciliation() {
           ["record_simulated", result.record?.simulated ? "yes" : "no"],
           ["difference_kwh", result.differenceKwh],
           ["variance_pct", result.variancePct?.toFixed(2)],
+          ["billed_amount_inr", bill.amountInr],
+          ["expected_amount_inr_estimate", result.expectedInr],
+          ["difference_inr", result.extraInr],
           ["formula", "(billed - recorded) / billed * 100"],
           ...result.exceptions.map((e) => [`exception:${e.code}`, e.title]),
         ])
@@ -125,7 +130,32 @@ function BillReconciliation() {
 
   return (
     <>
-      <PageHeader title="Bill reconciliation" subtitle="Do the units on your bill match the consumption record?" back="/insights" />
+      <PageHeader title="Bill reconciliation" subtitle="Were you billed more than you should have been?" back="/insights" />
+
+      {bill && result?.extraInr != null && (
+        <Headline
+          label={`${site?.name ?? "Site"} · ${monthLabel(reportingMonth(bill.periodEnd))}`}
+          value={formatInrChange(result.extraInr)}
+          tone={result.severity === "within" ? "good" : result.extraInr > 0 ? "loss" : "neutral"}
+          aside={<span className="font-medium text-ink">{result.severity === "within" ? "within tolerance" : result.extraInr > 0 ? "billed above expected" : "billed below expected"}</span>}
+        >
+          <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3">
+            <div>
+              <dt>Billed</dt>
+              <dd className="tabular text-[17px] font-semibold text-ink">{formatInr(bill.amountInr!, false)}</dd>
+            </div>
+            <div>
+              <dt>Expected (estimate)</dt>
+              <dd className="tabular text-[17px] font-semibold text-ink">{formatInr(result.expectedInr!, false)}</dd>
+            </div>
+          </dl>
+          {result.severity !== "within" && (
+            <p className="mt-3">
+              The bill has {formatNumber(Math.abs(result.differenceKwh!))} kWh {result.differenceKwh! > 0 ? "more" : "less"} than the meter record. It&apos;s a gap to raise with the utility, not proof of an error.
+            </p>
+          )}
+        </Headline>
+      )}
 
       <div className="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-6">
         <div className="space-y-4 lg:sticky lg:top-6">
@@ -241,6 +271,7 @@ function BillReconciliation() {
                   </label>
                 </Notice>
               )}
+              <ExpectedBillCard result={result} bill={bill} />
               <ComparisonCard result={result} bill={bill} />
               <ChargeBreakdown bill={bill} costInLakh={costInLakh} />
               {result.status !== "blocked" && <ExceptionList items={result.exceptions} />}
@@ -286,7 +317,13 @@ function BillReconciliation() {
                 <ReportRow label="Variance" value={formatPct(result.variancePct, 1, true)} />
               </>
             )}
-            {bill.amountInr != null && <ReportRow label="Bill amount" value={formatInr(bill.amountInr, costInLakh)} />}
+            {bill.amountInr != null && <ReportRow label="Bill amount" value={formatInr(bill.amountInr, false)} />}
+            {result.extraInr != null && (
+              <>
+                <ReportRow label="Expected amount (estimate)" value={formatInr(result.expectedInr!, false)} />
+                <ReportRow label="Difference in amount" value={formatInrChange(result.extraInr)} />
+              </>
+            )}
           </div>
           <p className="font-mono text-[12.5px] text-ink-2">Variance % = (Billed − Recorded) ÷ Billed × 100</p>
           <div>
